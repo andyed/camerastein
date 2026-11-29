@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product": "Camerastein",
-  "updated": "2026-11-19",
+  "updated": "2026-11-28",
   "read_me": [
     "What this project is meant to carry next. Read this before answering any question about the roadmap.",
     "This repository is public. Everything in this file is published once it is committed and pushed.",
@@ -46,6 +46,19 @@
       "asked": "Andy, 2026-11-18: \"go big, go broad, take inspiration from toaster on many dimensions\"",
       "shared_with": [],
       "notes": "From toaster (github.com/StopBanning/toaster, MIT; renderer/segcam.js, track-worker.js), which builds its camera looks on this model and runs it on the CPU because the GPU delegate froze the picture during setup. Built 2026-11-19 and merged to main as a5217de (pushed): MotionBus personMask from its own worker at about 10 Hz on 256 px frames, 6.1 ms p50 headless, plus a cut-out preview behind the header's mask button. Psychodeli+ would take it once a visual use is chosen."
+    },
+    "surfer-capture": {
+      "title": "Guided face capture and labeled arm takes",
+      "what": "Export front and guided head-turn geometry, and record labeled arm/body trajectories with optional silent reference video for El Niño Surfer prototypes.",
+      "spec": null,
+      "docs": [
+        "README.md"
+      ],
+      "state": "built",
+      "paid": null,
+      "asked": "Andy, 2026-11-28, asked for a front shot, a guided multi-angle capture, and a check of recorded arm motion.",
+      "shared_with": [],
+      "notes": "Local branch feat/surfer-face-capture, implementation ea2e036. The face export saves 478 landmarks and a pose matrix per selected frame. Two live guided runs each exported nine frames. The arm export retains time, visibility and missed detections. Turn and balance recovery were usable in the initial live takes. The simulated wipeout had both arms visible in 42 of 77 sampled frames, and some wrist estimates drifted from the reference. See the README for capture paths. Web placement remains open."
     }
   },
   "lines": [
@@ -60,6 +73,7 @@
   "unplaced": [
     { "feature": "relative-depth", "why": "Andy asked for it on this roadmap on 2026-11-11 and named no date." },
     { "feature": "hands-first-tracking", "why": "Andy asked for it on this roadmap on 2026-11-18 and named no date." },
-    { "feature": "segmentation-channel", "why": "Proposed by Claude in the toaster plan Andy approved on 2026-11-19; no date named." }
+    { "feature": "segmentation-channel", "why": "Proposed by Claude in the toaster plan Andy approved on 2026-11-19; no date named." },
+    { "feature": "surfer-capture", "why": "Built and exercised locally for the Nov 28 capture session. No web release assigned." }
   ]
 }
