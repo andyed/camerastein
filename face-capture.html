@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Face capture · Camerastein</title>
+    <link rel="stylesheet" href="css/face-capture.css">
+</head>
+<body>
+    <main>
+        <header>
+            <a href="./?tasks-vision">Camerastein</a>
+            <h1>Face capture</h1>
+            <a class="other-capture" href="./arm-capture.html">Arm motion capture</a>
+        </header>
+        <div class="preview">
+            <video autoplay muted playsinline aria-label="Mirrored camera preview"></video>
+            <div class="guide" aria-hidden="true"></div>
+        </div>
+        <p id="status" role="status">Face the camera in even light and keep a relaxed expression.</p>
+        <div class="actions">
+            <button id="start">Start camera</button>
+            <button id="single" disabled>Take photo</button>
+            <button id="guided" disabled>Guided head turn</button>
+            <button id="stop" disabled>Stop camera</button>
+        </div>
+        <ol id="steps" aria-label="Head turn angles" hidden>
+            <li>Front</li><li>Turn left</li><li>Turn right</li>
+        </ol>
+        <section id="result" hidden>
+            <h2 id="result-title">Captured photo</h2>
+            <img id="photo-preview" alt="Face capture preview">
+            <div class="actions">
+                <a id="save-photo" download="surfer-face.jpg">Save JPEG</a>
+                <a id="save-data" download="surfer-face.json">Save landmarks and pose</a>
+                <button id="discard">Discard</button>
+            </div>
+        </section>
+        <p class="privacy">Capture runs in this browser. Save files to keep them on this device.</p>
+    </main>
+    <script type="module" src="js/face-capture.js"></script>
+</body>
+</html>

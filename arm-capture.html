@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Arm motion capture · Camerastein</title>
+    <link rel="stylesheet" href="css/face-capture.css">
+</head>
+<body>
+    <main>
+        <header>
+            <a href="./?tasks-vision">Camerastein</a>
+            <h1>Arm motion capture</h1>
+            <a class="other-capture" href="./face-capture.html">Face capture</a>
+        </header>
+        <div class="preview body-preview">
+            <video autoplay muted playsinline aria-label="Mirrored camera preview"></video>
+            <canvas aria-hidden="true"></canvas>
+        </div>
+        <p id="status" role="status">Frame one person from the hips up, with room to raise both hands.</p>
+        <div class="take-options">
+            <label for="cue">Action</label>
+            <select id="cue">
+                <option value="freeform">Freestyle arm motion</option>
+                <option value="neutral">Neutral surf stance</option>
+                <option value="turn">Intentional turn</option>
+                <option value="recover">Balance recovery</option>
+                <option value="wipeout">Simulated loss of balance</option>
+            </select>
+            <label><input id="reference" type="checkbox"> Save reference video too</label>
+        </div>
+        <div class="actions">
+            <button id="start">Start camera</button>
+            <button id="record" disabled>Record take</button>
+            <button id="finish" disabled>Finish take</button>
+            <button id="stop" disabled>Stop camera</button>
+        </div>
+        <p id="coverage" hidden></p>
+        <section id="result" hidden>
+            <h2>Captured take</h2>
+            <p id="summary"></p>
+            <div class="actions">
+                <a id="save-data" download>Save body landmarks</a>
+                <a id="save-video" download hidden>Save reference video</a>
+                <button id="discard">Discard</button>
+            </div>
+        </section>
+        <p class="privacy">Takes last up to 15 seconds. The camera is muted and capture stays on this device.</p>
+    </main>
+    <script type="module" src="js/arm-capture.js"></script>
+</body>
+</html>

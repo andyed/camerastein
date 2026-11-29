@@ -25,6 +25,24 @@ For provider-neutral face features and the Gesture Lab, open
 `http://localhost:8081/?tasks-vision`, enable **Head**, then click
 **gestures**. Every recognizer also has a camera-free **rehearse** action.
 
+### Capture for El Niño Surfer
+
+- [Face capture](face-capture.html) offers a front photo or a guided turn
+  through front, preview left, and preview right. The guided take saves three
+  frames per angle. The JSON contains the JPEG, 478 normalized XYZ landmarks,
+  and the MediaPipe 4×4 pose matrix for each selected frame. The standalone
+  JPEG is the front view for the single-photo rider prototype.
+- [Arm motion capture](arm-capture.html) records up to 15 seconds from the
+  camera. Record one labeled action per take, with hips, elbows, and wrists
+  in view. The JSON carries all 33 normalized and world-space pose landmarks
+  with visibility, plus elapsed camera time and a both-arms-visible flag for
+  each sampled frame. Missed detections remain in the timeline. The optional
+  silent reference clip begins just before the first sampled landmark frame.
+
+Both pages process camera data in the browser. Model files load from the same
+pinned sources as Tasks Vision. Download the current take before replacing it
+or leaving the page, and keep personal captures outside the repository.
+
 ## What It Does
 
 Three MediaPipe detectors track your body through a webcam:
