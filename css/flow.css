@@ -1,0 +1,79 @@
+#flow-toggle, #flow-lab :is(button, select) {
+    padding: 7px 12px;
+    border: 1px solid #414259;
+    background: #191a29;
+    color: #e1e2f6;
+    font: inherit;
+    border-radius: 6px;
+    cursor: pointer;
+}
+#flow-toggle { font-size: 11px; padding: 4px 8px; }
+#flow-toggle[aria-expanded=true], #flow-lab button[aria-pressed=true],
+#flow-lab :is(button,select):hover { color: #a0fff0; border-color: #54c9bc; background: #123133; }
+.flow-open #timeline-strip { display: none; }
+#flow-lab {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    overflow: auto;
+    background: #0a0a11;
+    color: #d3d4e9;
+    font-size: 13px;
+    line-height: 1.5;
+}
+#flow-lab .flow-wrap { width: min(100%, 1480px); margin: auto; padding: 16px 3vw; }
+.flow-head, .flow-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.flow-head h2 { color: #fcfcff; font-size: 26px; font-weight: 580; letter-spacing: -.04em; }
+#flow-source { margin-right: auto; color: #85eedc; }
+#flow-lab p { margin: 6px 0 16px; }
+.flow-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: #303042; border: 1px solid #303042; border-radius: 12px; overflow: hidden; }
+.flow-pair figure {
+    position: relative;
+    height: clamp(290px, 54vh, 47vw);
+    background: radial-gradient(ellipse closest-side, #16163c, #0c0b20 68%, #050610);
+    isolation: isolate;
+}
+.flow-pair figure::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    opacity: .48;
+    background: radial-gradient(#484968 1px, transparent 1.3px) 50% 50% / 22px 22px;
+}
+.flow-pair canvas, .flow-pair video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.flow-pair figcaption, #flow-reason { position: absolute; top: 12px; left: 12px; background: #080910ed; border-radius: 6px; padding: 5px 9px; }
+.flow-pair b { color: #94f9df; font-family: monospace; margin-right: 6px; }
+#flow-reason { inset: auto 12px 12px auto; color: #bfc8e1; font-size: 12px; max-width: 90%; overflow-wrap: anywhere; }
+.flow-signals { display: grid; grid-template-columns: repeat(6,1fr); padding: 18px 0; font-size: 12px; }
+.flow-signals div { border-right: 1px solid #2a2b3b; padding: 0 12px; }
+.flow-signals div:last-child { border: 0; }
+.flow-signals strong { display: inline-block; font: 20px ui-monospace, monospace; color: white; margin-top: 4px; }
+.flow-signals div::first-line { line-height: 1.6; }
+.flow-signals canvas { display: block; width: 100%; height: 35px; margin-top: 5px; }
+.flow-footer { border-top: 1px solid #303043; padding: 10px 0; }
+#flow-stats { margin-right: auto; font: 12px/1.7 ui-monospace, monospace; }
+#flow-lab summary { cursor: pointer; color: #93ede3; }
+#flow-lab :disabled { opacity: .65; }
+@media (max-width: 900px) {
+    .flow-signals { grid-template-columns: repeat(3, 1fr); gap: 10px 0; }
+    .flow-signals div:nth-child(3n) { border: 0; }
+    .flow-head { gap: 6px; }
+    #flow-lab :is(button,select) { min-height: 44px; padding: 6px 9px; }
+    #flow-source { flex-basis: 45%; }
+}
+@media (max-width: 610px) {
+    .flow-pair { grid-template-columns: 1fr; }
+    .flow-pair figure { height: min(64vw, 32vh); }
+    .flow-pair figcaption, #flow-reason { font-size: 11px; }
+    .flow-signals div { padding: 0 6px; font-size: 11px; }
+    .flow-signals strong { font-size: 16px; }
+    .lab-controls { flex-wrap: wrap; }
+}
+#flow-live { transform: scaleX(-1); object-fit: contain; opacity: .37; }
+.flow-pair figure:has(#flow-arrows:not([hidden])) #flow-right { opacity: .42; }
+#flow-arrows { filter: drop-shadow(0 1px 2px black); }
+#flow-stop { color: #ffc2c9 !important; }
+#flow-lab button:focus-visible, #flow-toggle:focus-visible, #flow-lab select:focus-visible {
+    outline: 2px solid #ffe66d;
+    outline-offset: 2px;
+}

@@ -43,6 +43,12 @@ Both pages process camera data in the browser. Model files load from the same
 pinned sources as Tasks Vision. Download the current take before replacing it
 or leaving the page, and keep personal captures outside the repository.
 
+## Experimental optic flow
+
+Open [Flow lab](./?tasks-vision&flow) or use **Flow lab** on the Tasks Vision
+page. Try **Twist** with **Vectors** on to compare two seeded vortices before
+enabling a camera. See [the experiment and measurements](docs/OPTIC_FLOW_LAB.md).
+
 ## What It Does
 
 Three MediaPipe detectors track your body through a webcam:

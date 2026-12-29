@@ -14,6 +14,7 @@ import { initPrayChannel } from './lib/pray-channel.js';
 import { initHandPoseChannel } from './lib/hand-pose-channel.js';
 import { initHandMotionChannel } from './lib/hand-motion-channel.js';
 import { initPersonMaskChannel } from './lib/person-mask-channel.js';
+import { initFlowLab } from './flow/lab.js';
 import { initMaskDemo } from './mask-demo.js';
 import { HandGestureLab, HAND_GESTURE_DEFINITIONS } from './hand-gesture-lab.js';
 import { HandLabRecorder } from './hand-lab-recorder.js';
@@ -52,6 +53,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Person mask: loads nothing until something subscribes (the header's mask button).
     initPersonMaskChannel();
     initMaskDemo();
+    initFlowLab();
     // Recorder before the lab, so the lab's guided-run button has one to drive.
     window.HandLabRecorder = new HandLabRecorder({
         labels: Object.fromEntries(Object.entries(HAND_GESTURE_DEFINITIONS)

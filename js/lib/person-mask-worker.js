@@ -62,7 +62,9 @@ self.onmessage = async ({ data }) => {
             }
             result?.close?.();
         } catch (e) {
+            bitmap.close?.();
             self.postMessage({ type: 'error', phase: 'frame', message: String(e?.message || e) });
+            return;
         }
         bitmap.close?.();
         const ms = performance.now() - t0;

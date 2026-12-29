@@ -20,6 +20,7 @@
  * Inspect with window.PersonMask.stats().
  */
 
+import { cameraSource } from './camera-source.js';
 import { VISION_BUNDLE, WASM_BASE, MODEL_URLS } from '../tasks-vision/runtime-config.js';
 
 const WORKER_URL = new URL('./person-mask-worker.js', import.meta.url).href;
@@ -43,29 +44,47 @@ export function initPersonMaskChannel({ hz = 10, width = 256 } = {}) {
     let timer = null;
     let lastError = null;
 
-    const video = () => {
-        const v = w.SharedCameraManager?.videoElement;
-        return v && v.videoWidth > 0 && v.videoHeight > 0 ? v : null;
-    };
+    let capture = null;
+    let lastSource = null;
+
+    function publish(payload) {
+        bus.emit('personMask', payload);
+        for (const fn of subscribers) {
+            try { fn(payload); } catch (_) { /* isolate consumers */ }
+        }
+    }
 
     function start() {
         if (worker) return;
-        worker = new Worker(WORKER_URL);
+        const session = worker = new Worker(WORKER_URL);
         ready = false;
-        worker.onmessage = ({ data }) => {
+        lastError = null;
+        session.onerror = e => {
+            if (worker !== session) return;
+            lastError = e.message;
+            ready = false;
+            publish(null);
+        };
+        session.onmessage = ({ data }) => {
+            if (worker !== session) return;
             if (data.type === 'ready') { ready = true; return; }
-            if (data.type === 'error') { lastError = `${data.phase}: ${data.message}`; inFlight = false; return; }
-            if (data.type !== 'mask') return;
+            if (data.type === 'error') {
+                lastError = `${data.phase}: ${data.message}`;
+                inFlight = false;
+                publish(null);
+                return;
+            }
+            if (data.type !== 'mask' || !capture) return;
             inFlight = false;
+            const { source, t, mediaTime } = capture;
+            capture = null;
             const now = performance.now();
             samples.push({ at: now, ms: data.ms });
             while (samples.length && now - samples[0].at > 5000) samples.shift();
-            if (data.empty) return;
-            const payload = { t: data.t, width: data.width, height: data.height, data: data.data, ms: data.ms };
-            bus.emit('personMask', payload);
-            for (const fn of subscribers) {
-                try { fn(payload); } catch (_) { /* a consumer's error is its own */ }
-            }
+            if (data.empty || source !== cameraSource()) return publish(null);
+            lastError = null;
+            publish({ t, mediaTime, generation: source.generation, width: data.width,
+                height: data.height, data: data.data, ms: data.ms });
         };
         worker.postMessage({ type: 'init', visionBundleUrl: VISION_BUNDLE, wasmBaseUrl: WASM_BASE, modelUrl: MODEL_URLS.selfieSegmenter });
         tick();
@@ -74,15 +93,25 @@ export function initPersonMaskChannel({ hz = 10, width = 256 } = {}) {
     async function tick() {
         timer = setTimeout(tick, 1000 / hz);
         if (!worker || !ready || inFlight) return;
-        const v = video();
-        if (!v) return;
+        const source = cameraSource();
+        if (source !== lastSource) {
+            lastSource = source;
+            publish(null);
+        }
+        if (!source) return;
+        const session = worker;
+        const v = source.video;
         inFlight = true;
         try {
             const h = Math.max(1, Math.round((v.videoHeight * width) / v.videoWidth));
+            // Stamp the independent poll before the asynchronous bitmap copy.
+            capture = { source, t: performance.now(), mediaTime: v.currentTime };
             const bitmap = await createImageBitmap(v, { resizeWidth: width, resizeHeight: h, resizeQuality: 'low' });
-            if (!worker) { bitmap.close(); return; }
-            worker.postMessage({ type: 'frame', bitmap, t: performance.now() }, [bitmap]);
+            if (session !== worker) { bitmap.close(); return; }
+            worker.postMessage({ type: 'frame', bitmap, t: capture.t }, [bitmap]);
         } catch (e) {
+            if (worker !== session) return;
+            publish(null);
             inFlight = false;
             lastError = `frame: ${e?.message || e}`;
         }
@@ -98,6 +127,7 @@ export function initPersonMaskChannel({ hz = 10, width = 256 } = {}) {
         worker = null;
         ready = false;
         inFlight = false;
+        capture = lastSource = null;
         samples.length = 0;
         bus.emit('personMask', null);
     }
