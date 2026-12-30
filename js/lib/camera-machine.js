@@ -9,10 +9,10 @@
  * (docs/TODO.md "Camera Controls — FULL REFACTOR", filed 2026-06-11).
  *
  * Model:
- *   desired  — the user's wish: { head, body, hand } booleans. This IS the
+ *   desired  — detector flags or an explicit video-only request. This IS the
  *              public `permissions` object. Mutated only by TOGGLE/SET_DESIRED.
  *   live     — what is actually attached right now: { primary, overlay }.
- *              primary ∈ 'head' | 'body' | 'hand' | null. primary 'hand' =
+ *              primary ∈ 'head' | 'body' | 'hand' | 'video' | null. primary 'hand' =
  *              dedicated hand mode; overlay = hand running alongside head/body.
  *   phase    — idle | acquiring | running | switching | stopping.
  *   target   — the config the in-flight effect is producing.
@@ -97,6 +97,7 @@
         else if (desired.head) primary = 'head';
         else if (desired.body) primary = 'body';
         else if (desired.hand) primary = 'hand';
+        else if (desired.video) primary = 'video';
         const overlay = !!desired.hand && (primary === 'head' || primary === 'body');
         return { primary, overlay };
     }
@@ -152,6 +153,9 @@
     /** TOGGLE semantics, including the hand three-state cycle. Returns reasonTag. */
     function applyToggle(state, mode) {
         const d = state.desired;
+        // Enabling a detector takes over the same stream. Turning it off
+        // later must not silently leave a camera-only session running.
+        delete d.video;
         if (mode === 'hand') {
             if (!d.hand) {
                 d.hand = true;                    // off → overlay (or dedicated if alone)
@@ -190,7 +194,7 @@
 
     /** Drop desired flags whose addition just failed (manual paths only). */
     function trimFailedAdditions(state, failedTarget) {
-        ['head', 'body', 'hand'].forEach((mode) => {
+        ['head', 'body', 'hand', 'video'].forEach((mode) => {
             if (state.desired[mode] && !configIncludes(state.live, mode) && configIncludes(failedTarget, mode)) {
                 state.desired[mode] = false;
             }
@@ -244,7 +248,8 @@
                 if (state.desired.head && !state.desired.body) state.preferredPrimary = 'head';
                 else if (state.desired.body && !state.desired.head) state.preferredPrimary = 'body';
                 const off = !state.desired.head && !state.desired.body && !state.desired.hand;
-                reconcileSettled(state, effects, off ? 'disabled' : 'manual');
+                if (off && d.video) state.desired.video = true;
+                reconcileSettled(state, effects, off && !d.video ? 'disabled' : 'manual');
                 break;
             }
 
@@ -279,7 +284,7 @@
                 effects.push({
                     do: 'notifyError', stage: 'acquire',
                     errClass: ev.errClass || 'other', message: ev.message || '',
-                    modes: ['head', 'body', 'hand'].filter(m => configIncludes(failed, m)),
+                    modes: ['head', 'body', 'hand', 'video'].filter(m => configIncludes(failed, m)),
                 });
                 break;
             }
@@ -313,7 +318,7 @@
                 effects.push({
                     do: 'notifyError', stage: 'apply',
                     errClass: ev.errClass || 'other', message: ev.message || '',
-                    modes: ['head', 'body', 'hand'].filter(m => !configIncludes(state.live, m) && configIncludes(failedTarget, m)),
+                    modes: ['head', 'body', 'hand', 'video'].filter(m => !configIncludes(state.live, m) && configIncludes(failedTarget, m)),
                 });
                 reconcileSettled(state, effects);
                 break;
@@ -373,7 +378,7 @@
                     from: fromPhase,
                     to: state.phase,
                     live: state.live.primary + (state.live.overlay ? '+hand' : ''),
-                    desired: (state.desired.head ? 'H' : '') + (state.desired.body ? 'B' : '') + (state.desired.hand ? 'h' : '') || '-',
+                    desired: (state.desired.head ? 'H' : '') + (state.desired.body ? 'B' : '') + (state.desired.hand ? 'h' : '') || (state.desired.video ? 'V' : '-'),
                     effects: effects.map(e => e.do),
                 });
                 if (log.length > 50) log.shift();

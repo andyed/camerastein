@@ -7,6 +7,12 @@ opens the camera. No build or extra package is required.
 
 ## Try it
 
+- Choose **Camera only**, allow camera access and turn on **Vectors**.
+  Hold the camera steady and move a textured object across the image, rotate
+  it or bring it closer. A shows the baseline vortex. Motion drives B. No
+  person, landmarks or segmentation model is required. This mode switches
+  off any active trackers and reuses the stream. A tracker button switches
+  back to the person-masked comparison.
 - Pick **Twist** and enable **Vectors**. The simulated pose point stays fixed.
   The rotating texture changes B's orbit and leaves A on the seeded orbit.
 - **Counterflow** sends two sides in opposite directions. Look at the arrows
@@ -17,7 +23,8 @@ opens the camera. No build or extra package is required.
   shoulders or sweeping both hands apart. Uncheck **video** for trails only.
   The segmenter can miss a hand on its own. If the wall is blank, the lab
   may report *camera uncertain* and withhold the added force.
-- **Pause** or closing the panel unsubscribes flow. **Stop camera** shuts
+- **Pause** stops flow and keeps the camera on. Closing the panel ends
+  camera-only capture and leaves any selected trackers alone. **Stop camera** shuts
   down all modes in this page through SharedCameraManager. Escape closes the
   panel. Save before closing or resuming. **Save impulses** downloads up to
   30 seconds of applied controls as local JSON, including the common seed,
@@ -30,12 +37,11 @@ opens the camera. No build or extra package is required.
 
 - The first `window.OpticFlow.subscribe(fn)` starts the channel. The last
   unsubscribe nulls MotionBus.state.opticFlow and releases the frame callback,
-  worker and mask subscription. The lab also observes raw tracker callbacks
-  for the latest hand middle knuckle, body wrist or nose, in that order.
-  Both views receive one sampled anchor and media delta with seed 417. The
-  estimate uses pixels alone inside a person mask. It never writes semantic
-  tracker state. The shared anchor is sampled asynchronously and may be up to
-  240 ms old. It is a simple position baseline, not a full skeleton model.
+  worker and any mask subscription. Both vortices use seed 417 and the same
+  media delta. Camera only skips the mask subscription and uses a fixed anchor.
+  In tracked mode the estimator requires a fresh person mask. The lab samples
+  a common anchor from the latest hand middle knuckle, body wrist or nose,
+  in that order, up to 240 ms old. Flow never writes semantic tracker state.
 - Each requestVideoFrameCallback records source generation, presentedFrames,
   mediaTime, presentationTime and callback time. One frame can be in flight.
   The worker downsamples a transferred VideoFrame or ImageBitmap to at most
@@ -43,7 +49,7 @@ opens the camera. No build or extra package is required.
   time and age in ms. Presentation age includes browser scheduling before the
   callback. Neither timing is sensor-to-display latency. The UI reports
   draw-command submission and animation intervals. GPU execution is unmeasured.
-- PersonMask independently samples at about 10 Hz. It stamps the source and
+- In tracked mode PersonMask independently samples at about 10 Hz. It stamps the source and
   clock before the bitmap copy, publishes empty results as null and rejects
   replaced streams. Flow checks both media and wall clocks, rejects masks
   older than 200 ms and requires matching generation. A 180 ms gap, expired
@@ -52,8 +58,11 @@ opens the camera. No build or extra package is required.
 - The sparse grid searches a seven-pixel radius on high-pass patches. Nearby
   matches reject isolated aliases. A deterministic two-point consensus fit on
   background vectors estimates global translation, roll and isotropic zoom.
-  Insufficient coverage or agreement, weak texture or an exposure step yields
-  zero residuals. Dominant moving backgrounds, parallax, rapid motion outside
+  In camera-only mode, edge patches vote on camera motion. All moving regions
+  can drive the effect. If edge agreement is too weak, the lab reports
+  *Camera motion included* and caps confidence at 50%. Tracked mode withholds
+  flow when its background estimate fails. Both modes reject low texture and
+  exposure steps. Dominant moving backgrounds, parallax, rapid motion outside
   the search range and segmentation boundaries remain failure modes.
 - The bus uses raw image coordinates with x right and y down. The display
   mirrors x and curl. Vectors use widths and heights per second. Energy is
@@ -61,11 +70,14 @@ opens the camera. No build or extra package is required.
   Expansion is the radial scale rate, half the image-plane divergence.
   Neither establishes physical 3D motion. A 6 by 4 grid of weighted forces
   steers the second vortex in addition to its overall twist and expansion.
-- Implementation is original. No donor code or product integration. The local
-  base 4b9ef9e lacks arm-capture.html, which exists at 90ec1ec. The landmark
-  miss recorder and repeated-frame JPEG recipe are excluded from velocity tests.
+- Implementation is original. No donor code or product integration. The arm
+  capture page, landmark miss recorder and repeated-frame JPEG recipe are
+  excluded from velocity tests.
 
 ## Checks on Cylon
+
+The original lab measurements below used local base 4b9ef9e. This branch
+ports the lab to 90ec1ec, including its separate arm capture page.
 
 Run `npm test`. The estimator tests generate the exact downscaled bytes
 directly at each source timestamp, including skipped intervals and restarts.

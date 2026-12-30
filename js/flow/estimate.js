@@ -113,12 +113,26 @@ function cameraFit(bg, w, h, slots) {
 
 function estimate(a,b,dt) {
     const { width: w, height: h, mask } = a;
+    const wholeFrame = a.wholeFrame === true;
     if (Math.abs(a.mean - b.mean) > 18) return neutral('exposure step');
     const candidates = [], bg = [];
     let background = 0, foreground = 0;
     const sample = (m,x,y) => m.data[Math.floor(y*m.height/h)*m.width + Math.floor(x*m.width/w)];
     for (let y = 14; y < h-14; y += 6) {
         for (let x = 14; x < w-14; x += 6) {
+            // In explicit camera-only mode, edge patches vote on camera
+            // motion and also remain eligible to drive the field.
+            if (wholeFrame) {
+                const edge = x < w*.23 || x > w*.77 || y < h*.23 || y > h*.77;
+                if (edge) background++;
+                const p = match(a.high,b.high,y*w+x,w);
+                if (p) {
+                    const point = { ...p, x, y };
+                    candidates.push(point);
+                    if (edge) bg.push(point);
+                }
+                continue;
+            }
             const level = sample(mask,x,y);
             const inside = level >= 160;
             if (inside) foreground++;
@@ -130,22 +144,31 @@ function estimate(a,b,dt) {
             (inside ? candidates : bg).push({ ...p, x, y });
         }
     }
-    if (!foreground) return neutral('no person');
+    if (!wholeFrame && !foreground) return neutral('no person');
     // Reject isolated aliases without averaging over an opposing sweep.
-    const fg = candidates.filter(p => candidates.some(q => p !== q &&
+    let fg = candidates.filter(p => candidates.some(q => p !== q &&
         (p.x-q.x)**2 + (p.y-q.y)**2 <= 12**2 &&
         (p.dx-q.dx)**2 + (p.dy-q.dy)**2 < 1.8**2));
     if (fg.length < 5) return neutral('low texture');
     const camera = cameraFit(bg,w,h,background);
-    if (!camera) return neutral('camera uncertain');
+    if (!camera && !wholeFrame) return neutral('camera uncertain');
+    for (const p of fg) {
+        if (camera) Object.assign(p, residual(p,camera));
+        if (Math.hypot(p.dx,p.dy) < (wholeFrame && camera ? .55 : .37)) p.dx = p.dy = 0;
+    }
+    if (wholeFrame) {
+        // A small moving patch should not be drowned out by a static room.
+        // With no reliable edge consensus, label the uncorrected measurement.
+        fg = fg.filter(p => (p.dx || p.dy) && p.weight >= .10);
+        if (fg.length < 4) return neutral('still');
+        foreground = fg.length;
+    }
     let energy = 0, mass = 0;
     for (const p of fg) {
-        Object.assign(p, residual(p,camera));
-        if (Math.hypot(p.dx,p.dy) < .37) p.dx = p.dy = 0;
         mass += p.weight;
         energy += p.weight * Math.hypot(p.dx/w,p.dy/h);
     }
-    const confidence = Math.min(1, mass / Math.max(10, foreground * .45)) * camera.support;
+    const confidence = Math.min(1, mass / Math.max(10, foreground * .45)) * (camera?.support ?? .5);
     if (confidence < .12) return neutral('weak matches');
     const mean = fit(fg);
     const field = fg.map(p => {
@@ -154,7 +177,7 @@ function estimate(a,b,dt) {
         return { x: p.x/w, y: p.y/h, vx: p.dx/w/dt, vy: p.dy/h/dt, confidence: p.weight,
             curl: local ? 2*local.spin/dt : 0, expansion: local ? local.expansion/dt : 0 };
     });
-    return { valid: true, reason: 'corrected', confidence, camera, field,
+    return { valid: true, reason: camera ? 'corrected' : 'uncorrected', confidence, camera, field,
         vx: mean.dx/w/dt, vy: mean.dy/h/dt, energy: energy/mass/dt,
         expansion: mean.expansion/dt, curl: 2*mean.spin/dt };
 }
@@ -164,10 +187,10 @@ export function estimator() {
     return frame => {
         const last = previous;
         previous = null;
-        if (!usableMask(frame.mask,frame)) return neutral('mask unavailable');
+        if (frame.wholeFrame !== true && !usableMask(frame.mask,frame)) return neutral('mask unavailable');
         const current = prepare(frame);
         previous = current;
-        if (!last || frame.generation !== last.generation || frame.width !== last.width ||
+        if (!last || (frame.wholeFrame === true) !== (last.wholeFrame === true) || frame.generation !== last.generation || frame.width !== last.width ||
             frame.height !== last.height) return neutral('priming');
         const dt = frame.mediaTime - last.mediaTime;
         if (!(dt > 0 && dt <= frameTTL/1000 && frame.presentedFrames > last.presentedFrames &&

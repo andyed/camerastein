@@ -16,7 +16,10 @@ export function initFlow() {
     bus.state.opticFlow = null;
     const consumers = new Set();
     let worker, busy, source, mask, stopMask, timer, callback, demo, epoch;
-    let revision = 0;
+    let revision = 0, wholeFrame = false;
+    // During permission acquisition the video can decode before ACQUIRE_OK.
+    const videoOnly = () => Boolean(window.SharedCameraManager?.permissions?.video ||
+        window.SharedCameraManager?.videoOnly);
     let lastIndex = -1, dropped = 0, lastStamp, error;
     const samples = [], poses = new Map(), off = [];
     const now = () => performance.now();
@@ -44,7 +47,8 @@ export function initFlow() {
                 const arrived = now();
                 const age = arrived-data.t;
                 if (age > frameTTL || arrived-data.presentationTime > frameTTL || (data.generation !== -1 && (!source || source !== cameraSource() ||
-                    data.generation !== source.generation || !mask || arrived-data.maskTime > maskTTL))) {
+                    data.generation !== source.generation || wholeFrame !== videoOnly() ||
+                    (!wholeFrame && (!mask || arrived-data.maskTime > maskTTL))))) {
                     clear('stale');
                     return;
                 }
@@ -76,11 +80,12 @@ export function initFlow() {
         if (t-meta.presentationTime > frameTTL) return clear('stale');
         const { generation, video } = source;
         const { mediaTime, presentedFrames, presentationTime } = meta;
-        const frame = { generation, mediaTime, presentedFrames, presentationTime, t };
-        if (!usableMask(mask, frame)) return clear('waiting for mask');
+        if (wholeFrame !== videoOnly()) return;
+        const frame = { generation, mediaTime, presentedFrames, presentationTime, t, wholeFrame };
+        if (!wholeFrame && !usableMask(mask, frame)) return clear('waiting for mask');
         const width = Math.min(160,Math.round(200*source.width/source.height));
         const height = Math.round(width*source.height/source.width);
-        const pose = ['hand','body','face'].map(k => poses.get(k)).find(p => p && t-p.t < 240);
+        const pose = wholeFrame ? undefined : ['hand','body','face'].map(k => poses.get(k)).find(p => p && t-p.t < 240);
         const stamp = revision, capturedMask = mask;
         busy = true;
         lastStamp = t;
@@ -101,6 +106,7 @@ export function initFlow() {
     function detach() {
         if (source && callback != null) source.video.cancelVideoFrameCallback(callback);
         source = mask = callback = null;
+        wholeFrame = false;
         poses.clear();
         stopMask?.();
         stopMask = null;
@@ -118,13 +124,14 @@ export function initFlow() {
             return;
         }
         const next = cameraSource();
-        if (next !== source) {
+        if (next !== source || (next && wholeFrame !== videoOnly())) {
             detach();
             source = next;
             if (source) {
                 demo = null;
+                wholeFrame = videoOnly();
                 if (!source.video.requestVideoFrameCallback) return clear('frame clock unavailable');
-                stopMask = window.PersonMask.subscribe(m => {
+                if (!wholeFrame) stopMask = window.PersonMask.subscribe(m => {
                     mask = m;
                     if (!m || m.generation !== source?.generation) clear('waiting for mask');
                 });
@@ -148,7 +155,7 @@ export function initFlow() {
     function track(key, pick) {
         off.push(bus.subscribe('raw_'+key,r => {
             const p = pick(r);
-            if (p && source && source === cameraSource())
+            if (!wholeFrame && p && source && source === cameraSource())
                 poses.set(key,{key,x:p.x,y:p.y,t:now()});
             else poses.delete(key);
         }));
@@ -189,7 +196,7 @@ export function initFlow() {
             const end = now(), rows = samples.filter(r => end-r.arrived<8000);
             const span = (end-rows[0]?.arrived)/1000;
             const metric = k => percentiles(rows.map(r=>r[k]));
-            return { source: source ? 'camera' : demo, active: !!worker, error, dropped,
+            return { source: source ? 'camera' : demo, wholeFrame, active: !!worker, error, dropped,
                 hz: span>0 ? (rows.length-1)/span : 0, n: rows.length, valid: rows.filter(r=>r.valid).length,
                 age:metric('age'), display:metric('display'), cost:metric('cost'), estimate:metric('estimate'), capture:metric('capture') };
         },

@@ -108,3 +108,30 @@ test('mask polls stamp before bitmap creation, publish empty and reject switched
     assert.equal(bus.state.personMask,null);
     assert.notEqual(first.generation,cameraSource().generation);
 });
+
+test('camera only skips segmentation and pose, rejects late results on a mode switch', async t => {
+    const {bus,video,workers} = setup(t);
+    const manager = window.SharedCameraManager;
+    manager.permissions = {video:true};
+    window.PersonMask = {subscribe(){assert.fail('unexpected mask subscription');}};
+    const flow = initFlow();
+    const off = flow.subscribe(()=>{});
+    t.after(off);
+    bus.emit('raw_body',{poseLandmarks:{15:{x:.2,y:.4}}});
+    const next = i => video.next(null,{mediaTime:1+i/30,presentedFrames:i,presentationTime:performance.now()});
+    await next(1);
+    const worker = workers[0];
+    const first = worker.sent[0];
+    assert.equal(first.wholeFrame,true);
+    assert.equal(first.mask,null);
+    assert.equal(first.pose,undefined);
+    worker.reply({...first,valid:true});
+    assert.equal(bus.state.opticFlow.valid,true);
+    await next(2);
+    manager.permissions = {head:true};
+    worker.reply({...worker.sent[1],valid:true});
+    assert.equal(bus.state.opticFlow.reason,'stale');
+    off();
+    assert.equal(video.next,null);
+    assert.ok(worker.dead);
+});

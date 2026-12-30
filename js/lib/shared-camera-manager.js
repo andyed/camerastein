@@ -182,6 +182,20 @@ class SharedCameraManager {
         return l.overlay || l.primary === 'hand';
     }
 
+    /** A stream with no inference loop, owned by the same camera machine. */
+    get videoOnly() { return this._machine.state.live.primary === 'video'; }
+
+    async setVideoOnly(on) {
+        if (!on && !this.permissions.video) return;
+        if (on && (this._nativeCapture || window.Platform?.can?.camera === false ||
+            !navigator.mediaDevices?.getUserMedia)) {
+            throw new Error('Camera only needs a web camera on localhost or HTTPS.');
+        }
+        this.videoError = null;
+        await this._command({ type: 'SET_DESIRED', desired: { video: on } });
+        if (on && this.videoError) throw new Error(this.videoError);
+    }
+
     /** Machine phase: idle | acquiring | running | switching | stopping. */
     get phase() { return this._machine.state.phase; }
 
@@ -385,7 +399,7 @@ class SharedCameraManager {
         const before = this._machine.state.phase;
         const effects = this._machine.dispatch(ev);
         const s = this._machine.state;
-        const want = (s.desired.head ? 'H' : '') + (s.desired.body ? 'B' : '') + (s.desired.hand ? 'h' : '');
+        const want = (s.desired.video ? 'V' : '') + (s.desired.head ? 'H' : '') + (s.desired.body ? 'B' : '') + (s.desired.hand ? 'h' : '');
         this._lifecycle('machine', `${ev.type}${ev.mode ? ':' + ev.mode : ''}${ev.to ? ':' + ev.to : ''}${ev.errClass ? ':' + ev.errClass : ''} ${before}→${s.phase} live=${s.live.primary || 'none'}${s.live.overlay ? '+hand' : ''} want=${want || '-'}`);
         return effects;
     }
@@ -510,7 +524,12 @@ class SharedCameraManager {
 
     /** User-visible failure surfaced by the machine (rollback already done). */
     _notifyError(eff) {
-        const labels = (eff.modes || []).map(m => m === 'head' ? 'Head' : m === 'body' ? 'Body' : 'Hand');
+        if (eff.modes?.includes('video')) {
+            this.videoError = eff.errClass === 'denied'
+                ? 'Camera blocked. Allow camera access for this site and retry.'
+                : eff.message || 'Camera unavailable. Check your device and retry.';
+        }
+        const labels = (eff.modes || []).map(m => m === 'head' ? 'Head' : m === 'body' ? 'Body' : m === 'video' ? 'Camera' : 'Hand');
         const what = labels.length ? labels.join('+') : 'Camera';
         this._dep('debugManager')?.warn?.(`Camera ${eff.stage} failed (${eff.errClass}): ${eff.message}`);
         this._dep('commandRegistry')?.showParameterIndicator?.(
@@ -634,6 +653,9 @@ class SharedCameraManager {
             const needsFacePose = target.primary === 'head' || target.primary === 'body';
             if (needsFacePose) {
                 if (!this.active) await this.initialize();
+            } else if (target.primary === 'video') {
+                // No WebGL, model or native landmark session needed for pixels.
+                if (this._nativeCapture) throw new Error('Camera-only flow requires access to web camera frames.');
             } else {
                 // Hand-only fast path (preserved): no face/pose model loads.
                 if (!this.isAvailable()) {
@@ -812,6 +834,10 @@ class SharedCameraManager {
             }, { minIntervalMs: 300 });
         }
 
+        if (to.primary === 'video') {
+            this.isProbingBody = false;
+            this.onPoseResults = null;
+        }
         if ((toHB || toHand) && !this.animationFrameId) this._startFrameLoop();
     }
 
@@ -1818,7 +1844,8 @@ class SharedCameraManager {
                 // No active mode and no overlay — stop loop.
                 // But if permissions are still on, keep polling so toggling works
                 // without needing to restart the loop from scratch.
-                if (this.permissions.head || this.permissions.body) {
+                this.animationFrameId = null;
+                if (this.permissions.head || this.permissions.body || this.permissions.hand) {
                     this.animationFrameId = requestAnimationFrame(processFrame);
                 }
                 return;

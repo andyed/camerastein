@@ -55,7 +55,10 @@
             const perms = mgr.permissions;
             const anyActive = perms.head || perms.body || perms.hand;
 
-            if (anyActive) {
+            if (perms.video) {
+                _savedPermissions = null;
+                await mgr.setVideoOnly(false);
+            } else if (anyActive) {
                 // Save current state, then disable all
                 _savedPermissions = { ...perms };
                 if (perms.head) await mgr.togglePermission('head');

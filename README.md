@@ -47,7 +47,8 @@ or leaving the page, and keep personal captures outside the repository.
 
 Open [Flow lab](./?tasks-vision&flow) or use **Flow lab** on the Tasks Vision
 page. Try **Twist** with **Vectors** on to compare two seeded vortices before
-enabling a camera. See [the experiment and measurements](docs/OPTIC_FLOW_LAB.md).
+enabling a camera. Choose **Camera only** to drive the right vortex with a
+moving object, with all trackers off. See [the experiment and measurements](docs/OPTIC_FLOW_LAB.md).
 
 ## What It Does
 

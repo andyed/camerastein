@@ -120,3 +120,48 @@ test('missing support yields no applied residuals or captured pixels', () => {
     assert.ok(packet.local.flat().every(z=>z===0));
     assert.ok(!('pixels' in packet || 'mask' in packet || 'field' in packet));
 });
+
+function fullFrame(index, options, plainWall=false) {
+    const f = fixture(index,options);
+    if (plainWall) {
+        for (let i=0; i<f.pixels.length; i++)
+            if (!f.mask.data[i]) f.pixels[i] = 120;
+    }
+    return {...f,mask:null,wholeFrame:true};
+}
+
+function fullPair(options,plainWall) {
+    const measure = estimator();
+    assert.equal(measure(fullFrame(0,{},plainWall)).reason,'priming');
+    return measure(fullFrame(1,options,plainWall));
+}
+
+test('camera only measures a moving object without a mask or landmarks', () => {
+    for (const k of [-1,1]) {
+        close(fullPair({subject:{dx:3*k}}).vx,3*k*cadence/160);
+        close(fullPair({subject:{angle:k*.09}}).curl,2*k*.09*cadence,.55);
+        close(fullPair({subject:{scale:1+k*.08}}).expansion,k*.08*cadence,.45);
+    }
+    const both = fullPair({split:true,subject:{dy:3}});
+    assert.ok(both.energy>.75);
+    close(both.vy,0,.15);
+    const plain = fullPair({subject:{dx:3}},true);
+    assert.equal(plain.reason,'uncorrected');
+    assert.ok(plain.confidence>0 && plain.confidence<=.5);
+    close(plain.vx,3*cadence/160);
+});
+
+test('camera only rejects coherent camera motion and exposure changes', () => {
+    for (const camera of [{},{dx:3,dy:-2},{angle:.055},{angle:-.055},{scale:.95},{scale:1.05}])
+        quiet(fullPair({camera}));
+    assert.equal(fullPair({light:40}).reason,'exposure step');
+    assert.equal(fullPair({flat:true}).reason,'low texture');
+});
+
+test('only an explicit mode change bypasses masks and resets pixel history', () => {
+    const measure = estimator();
+    measure(fixture(0));
+    assert.equal(measure(fullFrame(1)).reason,'priming');
+    assert.equal(measure(fixture(2)).reason,'priming');
+    assert.equal(measure({...fixture(3),mask:null}).reason,'mask unavailable');
+});

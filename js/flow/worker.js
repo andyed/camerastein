@@ -31,7 +31,7 @@ self.onmessage = ({data}) => {
     const result = measure(frame);
     const end = performance.now();
     self.postMessage({ ...result, generation, mediaTime, presentedFrames, width, height,
-        t: data.t, maskTime:data.mask?.t, pose: pose ?? data.pose, motion,
+        wholeFrame: data.wholeFrame === true, t: data.t, maskTime:data.mask?.t, pose: pose ?? data.pose, motion,
         cost: end-start, estimateMs:end-sampled,
         captureMs: data.captureMs || 0, presentationTime: data.presentationTime });
 };
